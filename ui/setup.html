@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>QSICK</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body class="wizard-body">
+  <div class="aurora" aria-hidden="true"></div>
+
+  <!-- 自绘标题栏：整条是拖拽区，按钮单独 no-drag -->
+  <header class="titlebar wizard-titlebar">
+    <img id="logo" class="logo small" alt="" />
+    <div class="titlebar-text">
+      <strong>QSICK</strong>
+    </div>
+    <div class="titlebar-spacer"></div>
+    <div class="titlebar-buttons">
+      <button id="win-min" class="win-btn" title="最小化"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5h6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
+      <button id="win-close" class="win-btn danger" title="关闭"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.4 2.4l5.2 5.2M7.6 2.4L2.4 7.6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
+    </div>
+  </header>
+
+  <main class="wizard-main glass">
+    <div class="wizard-title">
+      <h1>准备环境</h1>
+      <p class="muted" id="wizard-sub">逐项检查 uv、Python、QSICK、QQ 客户端与依赖库</p>
+      <div class="dir-row">
+        <button id="btn-dir" class="btn ghost tiny">选择上级目录</button>
+        <span id="dir-text" class="muted tiny-text">尚未选择</span>
+      </div>
+    </div>
+
+    <div id="steps" class="steps" aria-live="polite"></div>
+
+    <div class="progress-wrap">
+      <div class="progress"><div id="progress-bar" class="progress-bar"></div></div>
+      <div class="progress-meta">
+        <span id="progress-label">就绪</span>
+        <span id="progress-percent" class="muted">0%</span>
+      </div>
+    </div>
+
+    <!-- 检出缺失时展开：先选下载源，再点「开始下载」 -->
+    <div id="fix-panel" class="fix-panel" hidden>
+      <div class="fix-row">
+        <span id="fix-title" class="fix-title">需要处理</span>
+        <select id="fix-source" class="fix-select"></select>
+      </div>
+      <div class="fix-actions">
+        <button id="btn-fix" class="btn primary">开始下载</button>
+        <button id="btn-file" class="btn ghost" hidden>选择已有安装包…</button>
+        <button id="btn-dir-qsick" class="btn ghost" hidden>选择已有 QSICK 目录…</button>
+        <button id="btn-skip" class="btn ghost">跳过</button>
+        <span id="fix-hint" class="muted tiny-text">选好下载源后点「开始下载」</span>
+      </div>
+    </div>
+
+    <div class="wizard-foot">
+      <span id="wizard-hint" class="muted tiny-text"></span>
+      <button id="btn-done" class="btn accent" hidden>进入启动器</button>
+    </div>
+  </main>
+
+  <div id="modal" class="modal" hidden>
+    <div class="modal-card glass">
+      <h2 id="modal-title">提示</h2>
+      <p id="modal-body" class="muted"></p>
+      <div id="modal-actions" class="modal-actions"></div>
+    </div>
+  </div>
+
+  <script src="/ui-kit.js"></script>
+  <script src="/setup.js"></script>
+</body>
+</html>
