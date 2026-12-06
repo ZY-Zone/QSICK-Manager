@@ -23,10 +23,11 @@ const (
 	sourceEndItem   = "同步依赖"
 )
 
-// installFromSource 是安装/更新的唯一路径：git clone（或 fetch+reset）→ uv sync。
+// installFromSource 是安装/更新的主路径：git clone（或 fetch+reset）→ uv sync。
+// 没有 git 时改走 GitHub main ZIP 解压，再执行同一个 uv sync。
 //
-// 为什么不再下发布包：用户要的是「clone 源码、源码运行」——这样 `git pull` 就能更新，
-// 调试时改的是真源码，而不是解包里那份拷贝。
+// 为什么不再下发布包：用户要的是「源码运行」——这样有 git 时 `git pull` 就能更新，
+// 调试时改的是真源码；ZIP 只是无 git 环境的安装兜底，更新检查仍以 git 可用为前提。
 func (l *Launcher) installFromSource(ctx context.Context) error {
 	l.mu.Lock()
 	dir := l.settings.InstallDir
@@ -36,18 +37,23 @@ func (l *Launcher) installFromSource(ctx context.Context) error {
 	if dir == "" {
 		return fmt.Errorf("还没有选择安装目录")
 	}
-	if !gitAvailable() {
-		err := fmt.Errorf("没有找到 git：源码安装需要先装 Git for Windows")
-		l.progress.setError("qsick", err)
-		return err
-	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 
-	if err := l.cloneOrUpdate(ctx, dir, source); err != nil {
-		l.progress.setError("qsick", err)
-		return err
+	// Git remains the preferred path. Without it, fall back to the GitHub
+	// branch archive so a fresh machine can still install and run QSICK.
+	if gitAvailable() {
+		if err := l.cloneOrUpdate(ctx, dir, source); err != nil {
+			l.progress.setError("qsick", err)
+			return err
+		}
+	} else {
+		l.progress.logf("没有找到 git，改用 GitHub ZIP 下载源码")
+		if err := l.installFromZIP(ctx, dir, source); err != nil {
+			l.progress.setError("qsick", err)
+			return err
+		}
 	}
 
 	if err := l.syncDeps(ctx, dir, mirror); err != nil {

@@ -147,14 +147,14 @@ function pump() {
 const SOURCES = {
   python: [["uv", "uv 自动下载 CPython 3.14.6"]],
   uv: [["tsinghua", "清华镜像（默认）"], ["aliyun", "阿里云镜像"], ["ustc", "中科大镜像"], ["none", "不使用镜像"]],
-  qsick: [["github", "GitHub 直连（git clone）"], ["gh-v4", "gh-proxy v4（git clone）"], ["gh-v6", "gh-proxy v6（git clone）"], ["gh-main", "gh-proxy 主站（git clone）"]],
+  qsick: [["github", "GitHub 直连（git clone / ZIP）"], ["gh-v4", "gh-proxy v4（git clone / ZIP）"], ["gh-v6", "gh-proxy v6（git clone / ZIP）"], ["gh-main", "gh-proxy 主站（git clone / ZIP）"]],
   runtime: [["gh-v4", "gh-proxy v4（默认）"], ["gh-v6", "gh-proxy v6"], ["gh-main", "gh-proxy 主站"], ["github", "GitHub 直连"], ["server", "项目服务器"]],
   deps: [["tsinghua", "清华镜像（默认）"], ["aliyun", "阿里云镜像"], ["ustc", "中科大镜像"], ["none", "不使用镜像"]],
   update: [["github", "GitHub 直连（git pull）"], ["gh-v4", "gh-proxy v4（git pull）"], ["gh-v6", "gh-proxy v6（git pull）"], ["gh-main", "gh-proxy 主站（git pull）"]],
 };
 
 const FIX_LABELS = {
-  qsick: "克隆源码并安装",
+  qsick: "获取源码并安装",
   runtime: "开始下载",
   update: "更新 QSICK",
   uv: "开始安装",

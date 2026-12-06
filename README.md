@@ -30,9 +30,9 @@ QSICK 的桌面启动器，用 [mygo](https://github.com/egoist/mygo) 写：一�
 | 能力 | 说明 |
 |---|---|
 | 首次启动选目录 | 记在 `%AppData%\QSICK-Manager\settings.json` |
-| 环境探测 | uv、Python ≥3.12（`uv python find` → `py -3` → `python`，跳过 Windows 商店别名）、git、QSICK、QQ 客户端 |
-| 安装 QSICK | **git clone 源码**（GitHub / gh-proxy 加前缀）→ `uv sync`，进度来自 git 的 `Receiving objects` 百分比；目录已是仓库时改为 `fetch + reset` 更新 |
-| 更新检查 | 源码安装比对本地 HEAD 与 `origin/main`（`git ls-remote`），向导里给「更新 / 跳过这次」 |
+| 环境探测 | uv、Python ≥3.12（`uv python find` → `py -3` → `python`，跳过 Windows 商店别名）、git（可选）、QSICK、QQ 客户端 |
+| 安装 QSICK | 优先 **git clone 源码**（GitHub / gh-proxy 加前缀）→ `uv sync`；没有 git 时下载 GitHub main ZIP 并解压；目录已是仓库时改为 `fetch + reset` 更新 |
+| 更新检查 | Git 可用时比对本地 HEAD 与 `origin/main`（`git ls-remote`），向导里给「更新 / 跳过这次」；无 Git 的 ZIP 安装可跳过此步 |
 | 拉取 QQ 客户端 | 项目服务器 / gh-proxy / GitHub；GitHub 两条源由管理端下载安装包（断线续传），解包交给 QSICK |
 | 安装 uv | 只用官方独立安装器 + gh-proxy；uv 不依赖系统 Python |
 | 安装 Python | `uv python install 3.14.6`，由 uv 下载并维护解释器，不要求用户预装 Python |
