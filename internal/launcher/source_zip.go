@@ -53,6 +53,12 @@ func (l *Launcher) installFromZIP(ctx context.Context, dir, source string) error
 		_ = os.Remove(zipPath)
 		return err
 	}
+	// downloadTo atomically renames its .part file onto the destination. It
+	// expects that destination to be absent (Windows os.Rename semantics), so
+	// remove the placeholder CreateTemp made before starting the download.
+	if err := os.Remove(zipPath); err != nil {
+		return err
+	}
 	defer os.Remove(zipPath)
 
 	report := func(done, total int64) {
