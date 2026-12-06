@@ -1412,3 +1412,95 @@ select {
   .download-row { flex-direction: column; align-items: stretch; }
   .download-actions { justify-content: flex-end; }
 }
+
+
+/* --------------------------------------------------- 导航状态 / 下载动效 */
+
+.nav-item { position: relative; }
+
+.nav-icon svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nav-home-icon svg { width: 19px; height: 19px; }
+.nav-download-icon svg { width: 18px; height: 18px; }
+
+.nav-item.is-downloading .nav-download-icon svg {
+  animation: nav-download-bob 900ms ease-in-out infinite;
+}
+
+@keyframes nav-download-bob {
+  0%   { transform: translateY(-4px); opacity: .3; }
+  45%  { transform: translateY(4px);  opacity: 1; }
+  100% { transform: translateY(-4px); opacity: .3; }
+}
+
+.nav-dot {
+  position: absolute;
+  top: 50%;
+  right: 13px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f04438;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #f04438 18%, transparent);
+  transform: translateY(-50%);
+}
+
+.nav-status-dot {
+  position: absolute;
+  top: 50%;
+  right: 13px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #aeb7c5;
+  box-shadow: 0 0 0 3px rgba(174, 183, 197, .14);
+  transform: translateY(-50%);
+  transition: background 180ms, box-shadow 180ms;
+}
+
+.nav-status-dot.on {
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, .18);
+}
+
+.download-fly {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 9999;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  margin: -15px 0 0 -15px;
+  border-radius: 50%;
+  color: #fff;
+  background: linear-gradient(145deg, #2f6bff, #7aa5ff);
+  box-shadow: 0 8px 22px rgba(47, 107, 255, .35);
+  pointer-events: none;
+}
+
+.download-fly svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-item.is-downloading .nav-download-icon svg { animation: none; }
+  .download-fly { display: none; }
+}

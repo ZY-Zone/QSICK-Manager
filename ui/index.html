@@ -28,13 +28,14 @@
   <aside class="nav glass">
     <nav class="nav-items">
       <button class="nav-item active" data-view="home">
-        <span class="nav-icon">◍</span><span>概览</span>
+        <span class="nav-icon nav-home-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10.5V20h13v-9.5"/></svg></span><span>概览</span>
+        <span id="overview-status" class="nav-status-dot" title="QSICK 未运行" aria-label="QSICK 未运行"></span>
       </button>
       <button class="nav-item" data-view="webui">
         <span class="nav-icon">▣</span><span>WebUI</span>
       </button>
-      <button class="nav-item" data-view="downloads">
-        <span class="nav-icon">↓</span><span>下载</span>
+      <button class="nav-item" id="nav-downloads" data-view="downloads">
+        <span class="nav-icon nav-download-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></svg></span><span>下载</span><span class="nav-dot" id="download-unread-dot" hidden></span>
       </button>
       <button class="nav-item" data-view="console">
         <span class="nav-icon">&gt;_</span><span>控制台</span>

@@ -6,7 +6,11 @@
 
 const call = (name, ...args) => window.mygo.call(name, ...args);
 const el = (id) => document.getElementById(id);
-const state = { info: null, running: false, runStatus: null, updateBusy: false, view: "home" };
+const state = {
+  info: null, running: false, runStatus: null, updateBusy: false, view: "home",
+  downloads: [], downloadSeen: new Set(), downloadUnread: false, downloadSeenReady: false,
+  downloadActive: false,
+};
 let WEBUI_URL = "http://127.0.0.1:5754/";
 let consoleFrozen = false;
 
@@ -27,6 +31,8 @@ function showView(name) {
     loadWebUI();
   }
   if (name === "downloads") {
+    state.downloadUnread = false;
+    updateDownloadBadges(state.downloadActive);
     renderDownloads();
   }
   for (const button of document.querySelectorAll(".nav-item")) {
@@ -66,6 +72,27 @@ function log(line) {
 function currentTheme() {
   const value = document.documentElement.dataset.theme;
   return value === "light" || value === "dark" ? value : "system";
+}
+
+// 下载飞球：从消息缓存里的下载按钮出发，沿抛物线落到左侧“下载”。
+function animateDownloadBall(fromX, fromY, toX, toY) {
+  if (!(fromX > 0 && fromY > 0 && toX > 0 && toY > 0)) return;
+  const ball = document.createElement("div");
+  ball.className = "download-fly";
+  ball.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></svg>';
+  document.body.appendChild(ball);
+  const peakX = (fromX + toX) / 2;
+  const peakY = Math.min(fromY, toY) - Math.max(70, Math.abs(fromY - toY) * 0.45);
+  const travel = 760;
+  const animation = ball.animate([
+    { transform: "translate(" + fromX + "px, " + fromY + "px) scale(.7)", opacity: 0 },
+    { offset: .12, transform: "translate(" + fromX + "px, " + fromY + "px) scale(1)", opacity: 1 },
+    { offset: .58, transform: "translate(" + peakX + "px, " + peakY + "px) scale(1.08)", opacity: 1 },
+    { transform: "translate(" + toX + "px, " + toY + "px) scale(.45)", opacity: 0 },
+  ], { duration: travel, easing: "cubic-bezier(.22,.75,.25,1)" });
+  const finish = () => ball.remove();
+  if (animation && animation.finished) animation.finished.then(finish, finish);
+  else setTimeout(finish, travel);
 }
 
 // framePost 给 iframe 里的 QSICK WebUI 发消息（跨源，只能 postMessage）。
@@ -231,18 +258,56 @@ function downloadButton(label, disabled, handler) {
   return button;
 }
 
-async function renderDownloads() {
+function updateDownloadBadges(active) {
+  const nav = el("nav-downloads");
+  if (nav) nav.classList.toggle("is-downloading", Boolean(active));
+  const dot = el("download-unread-dot");
+  if (dot) dot.hidden = !state.downloadUnread;
+}
+
+// Poll the manager's download history even while another view is open:
+// the red dot and the animated arrow need to react before the user visits
+// the downloads page.
+async function syncDownloads() {
+  let entries = [];
+  try {
+    entries = await call("Launcher.Downloads");
+  } catch (error) {
+    return;
+  }
+  const active = entries.some((entry) => entry.status === "downloading");
+  if (!state.downloadSeenReady) {
+    for (const entry of entries) {
+      if (entry.id && entry.status !== "downloading") state.downloadSeen.add(entry.id);
+    }
+    state.downloadSeenReady = true;
+  } else {
+    for (const entry of entries) {
+      if (!entry.id || entry.status === "downloading" || state.downloadSeen.has(entry.id)) continue;
+      state.downloadSeen.add(entry.id);
+      if (state.view !== "downloads") state.downloadUnread = true;
+    }
+  }
+  state.downloads = entries;
+  state.downloadActive = active;
+  updateDownloadBadges(active);
+  if (state.view === "downloads") renderDownloads(entries);
+}
+
+async function renderDownloads(entriesOverride) {
   const list = el("download-list");
   if (!list) return;
   const dir = (state.info && state.info.download_dir) || "";
   el("download-dir-line").textContent = dir ? "保存到 " + dir : "保存到系统下载文件夹";
   el("download-dir-line").title = dir;
-  let entries = [];
-  try {
-    entries = await call("Launcher.Downloads");
-  } catch (error) {
-    list.textContent = "读取下载记录失败：" + describe(error);
-    return;
+  let entries = entriesOverride;
+  if (!entries) {
+    try {
+      entries = await call("Launcher.Downloads");
+    } catch (error) {
+      list.textContent = "读取下载记录失败：" + describe(error);
+      return;
+    }
   }
   list.innerHTML = "";
   if (!entries || entries.length === 0) {
@@ -478,6 +543,12 @@ function renderRun(status) {
   // 标签只放短状态，完整原因放 title（长句会把头部撑开、也显得没对齐）。
   el("run-state").textContent = status.external ? "外部实例运行中" : status.ours ? "运行中" : "未运行";
   el("run-state").title = status.hint;
+  const overviewDot = el("overview-status");
+  if (overviewDot) {
+    overviewDot.classList.toggle("on", Boolean(status.running));
+    overviewDot.title = status.running ? "QSICK 正在运行" : "QSICK 未运行";
+    overviewDot.setAttribute("aria-label", overviewDot.title);
+  }
   if (!status.running) el("webui-state").textContent = "QSICK 未运行";
 
   // 概览的运行状态卡
@@ -519,7 +590,7 @@ async function refresh() {
     renderEnv(state.info);
     renderInstallDir(state.info);
     renderRun(await call("Launcher.RunState"));
-    if (state.view === "downloads") renderDownloads();
+    await syncDownloads();
     const progress = await call("Launcher.Progress");
     if (progress.error) el("webui-state").textContent = "失败：" + progress.error;
     if (state.updateBusy && !progress.running) {
@@ -827,6 +898,21 @@ window.addEventListener("message", (event) => {
   const frame = el("webui-frame");
   if (!frame || event.source !== frame.contentWindow) return;
   const data = event.data || {};
+  if (data.type === "qsick:download") {
+    const x = Number(data.x);
+    const y = Number(data.y);
+    const nav = el("nav-downloads");
+    if (!nav || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    const frameRect = frame.getBoundingClientRect();
+    const targetRect = nav.getBoundingClientRect();
+    animateDownloadBall(
+      frameRect.left + x, frameRect.top + y,
+      targetRect.left + targetRect.width / 2, targetRect.top + targetRect.height / 2,
+    );
+    nav.classList.add("is-downloading");
+    setTimeout(() => { syncDownloads(); }, 900);
+    return;
+  }
   if (data.type !== "qsick:location") return;
   const path = String(data.path || "");
   if (path.charAt(0) !== "/" || path.charAt(1) === "/" || path.startsWith("/login")) return;
