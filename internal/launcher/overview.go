@@ -126,15 +126,18 @@ func trimHost(raw string) string {
 	return strings.TrimPrefix(strings.TrimPrefix(raw, "http://"), "https://")
 }
 
-
 // 项目链接：概览页的两个按钮。
 const (
-	siteURL = "http://www.sickcc.online/QSICK/"
-	repoURL = "https://github.com/ZY-Zone/QSICK--QQ_NT-Bridge"
+	siteURL  = "http://www.sickcc.online/QSICK/"
+	repoURL  = "https://github.com/ZY-Zone/QSICK--QQ_NT-Bridge"
+	groupURL = "https://qm.qq.com/q/IDnnkW9eSs"
 )
 
 // OpenSite 用系统默认浏览器打开 QSICK 站点。
 func (l *Launcher) OpenSite() error { return mygo.Shell.OpenExternal(siteURL) }
+
+// OpenGroup 打开 QSICK 讨论群。
+func (l *Launcher) OpenGroup() error { return mygo.Shell.OpenExternal(groupURL) }
 
 // OpenRepository 打开 GitHub 仓库。
 func (l *Launcher) OpenRepository() error { return mygo.Shell.OpenExternal(repoURL) }
