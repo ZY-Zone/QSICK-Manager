@@ -161,10 +161,6 @@ func (l *Launcher) updateStep() Step {
 // 真正的网络请求在 goroutine 里：向导每 2 秒轮询 Check()，不能让这一下卡住界面。
 func (l *Launcher) CheckUpdate() string {
 	l.mu.Lock()
-	if l.settings.SkipUpdateCheck {
-		l.mu.Unlock()
-		return "skipped"
-	}
 	if l.update.checking {
 		l.mu.Unlock()
 		return "checking"

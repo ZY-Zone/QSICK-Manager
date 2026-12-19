@@ -23,7 +23,7 @@ type Settings struct {
 	Theme string `json:"theme"`
 	// DownloadDir 是新下载的默认目录；空表示用系统下载文件夹。
 	DownloadDir string `json:"download_dir"`
-	// SkipUpdateCheck 打开后，安装向导的「更新检查」直接算跳过，主界面也不提供检查。
+	// SkipUpdateCheck 打开后，安装向导的「更新检查」直接算跳过；主界面的手动检查仍可使用。
 	SkipUpdateCheck bool `json:"skip_update_check"`
 	// AutoStartQSICK 打开后，启动器就绪时自动把 QSICK 跑起来。
 	AutoStartQSICK bool `json:"auto_start_qsick"`
