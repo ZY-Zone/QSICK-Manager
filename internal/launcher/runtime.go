@@ -93,6 +93,10 @@ func (l *Launcher) ChooseRuntimeInstaller() (string, error) {
 // 安装目录的标准文件名下（qqnt_get 认这个名字），再交给 `--fetch-runtime` 解包——
 // 解包逻辑不复制第二份。
 func (l *Launcher) UseRuntimeInstaller(path string) string {
+	if l.signatureMode() {
+		l.progress.logf("签名模式不需要 QQ 客户端，已跳过已有安装包校验")
+		return "skipped"
+	}
 	l.background("runtime", func(ctx context.Context) error {
 		l.mu.Lock()
 		dir := l.settings.InstallDir

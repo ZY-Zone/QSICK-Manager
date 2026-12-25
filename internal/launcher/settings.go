@@ -29,6 +29,12 @@ type Settings struct {
 	AutoStartQSICK bool `json:"auto_start_qsick"`
 	// StartWithWindows 打开后，把启动器写进 HKCU 的 Run 键，登录时自动启动。
 	StartWithWindows bool `json:"start_with_windows"`
+	// StartupMode 是 QSICK 的启动模式："normal"（常规）或 "signature"（签名）。
+	// 用户还没选过时为空并省略写盘；旧配置没有这个键，启动时要提示选择。
+	StartupMode string `json:"startup_mode,omitempty"`
+	// startupModePresent 记录配置文件里有没有出现过 startup_mode 键。
+	// 它只用于判断"要不要在启动时提示"，不参与 JSON 读写。
+	startupModePresent bool
 }
 
 // 默认值：uv 镜像默认清华；QQ 客户端默认走 gh-proxy（国内直连 GitHub 经常握手就超时）。
@@ -55,6 +61,11 @@ const (
 	ghProxyV4   = "https://v4.gh-proxy.org/"
 	ghProxyV6   = "https://v6.gh-proxy.org/"
 	ghProxyMain = "https://gh-proxy.org/"
+
+	// StartupModeNormal 是原有的启动方式；StartupModeSignature 启动时向 QSICK
+	// 追加 --signature，并且不依赖 QQ 客户端（headlessClient/Pipe）。
+	StartupModeNormal    = "normal"
+	StartupModeSignature = "signature"
 )
 
 // isProxySource 报告这个下载源是否走 gh-proxy（含旧值 gh-proxy）。
@@ -89,6 +100,24 @@ func defaultSettings() Settings {
 	}
 }
 
+// validStartupMode 报告 mode 是否是我们认识的启动模式。
+func validStartupMode(mode string) bool {
+	return mode == StartupModeNormal || mode == StartupModeSignature
+}
+
+// rawStartupModePresent 判断 JSON 对象里是否真的带了 startup_mode 键。
+//
+// 不能用结构体的零值判断：旧配置解出来 StartupMode 也是空，但"没有这个键"
+// 和"键存在但值无效"需要区别对待。这里解码成 map 看键是否存在。
+func rawStartupModePresent(data []byte) bool {
+	var raw map[string]json.RawMessage
+	if json.Unmarshal(data, &raw) != nil {
+		return false
+	}
+	_, ok := raw["startup_mode"]
+	return ok
+}
+
 // settingsPathHook 让测试把读写重定向到临时文件。
 //
 // 测试直接调 SaveSettings 会写进用户的真实配置——实测跑一次单测就把用户的
@@ -120,6 +149,11 @@ func loadSettings() Settings {
 	// 坏文件不能让启动器起不来：解析失败就用默认值，下次保存会覆盖它。
 	if json.Unmarshal(data, &settings) != nil {
 		return defaultSettings()
+	}
+	// 只记录键是否出现过；不把缺失的键默认成 "normal"。
+	settings.startupModePresent = rawStartupModePresent(data)
+	if !validStartupMode(settings.StartupMode) {
+		settings.StartupMode = ""
 	}
 	if settings.QSICKSource == "" {
 		settings.QSICKSource = SourceGitHub
@@ -158,4 +192,45 @@ func saveSettings(settings Settings) error {
 		return err
 	}
 	return os.WriteFile(path, append(data, '\n'), 0o644)
+}
+
+// StartupModeKnown 报告用户是否已经选过有效的启动模式。
+func (l *Launcher) StartupModeKnown() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return validStartupMode(l.settings.StartupMode)
+}
+
+// StartupModeMissing 报告配置文件里是不是根本没有 startup_mode 键。
+//
+// 启动时只在"键缺失"时提示；选了之后 SaveSettings/SetStartupMode 会立刻把它
+// 写进 settings.json，之后的轮询就不会再提示。
+func (l *Launcher) StartupModeMissing() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return !l.settings.startupModePresent
+}
+
+// signatureMode 报告当前是否处于签名模式。
+func (l *Launcher) signatureMode() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.settings.StartupMode == StartupModeSignature
+}
+
+// persistedStartupMode 重新读取磁盘上的启动模式并同步到内存。
+//
+// 启动与重启都以已持久化的设置为准，而不是进程启动时读到的旧值；这样用户在
+// 设置里改过模式（或外部改了 settings.json）后，重启一定沿用同一个模式。
+// 配置缺失/损坏时返回空字符串，表示还不知道模式。
+func (l *Launcher) persistedStartupMode() string {
+	persisted := loadSettings()
+	l.mu.Lock()
+	l.settings.StartupMode = persisted.StartupMode
+	l.settings.startupModePresent = persisted.startupModePresent
+	l.mu.Unlock()
+	if !validStartupMode(persisted.StartupMode) {
+		return ""
+	}
+	return persisted.StartupMode
 }

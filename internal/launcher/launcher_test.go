@@ -160,6 +160,7 @@ func TestSetDirCreatesAndUsesQSICKSubdir(t *testing.T) {
 func TestCheckIncludesRuntimeStep(t *testing.T) {
 	// 向导的流程固定为 6 步：uv、Python、QSICK、QQ 客户端、更新检查、依赖库。
 	// 主窗口的打开条件依赖它：缺任何一项都会在对应东西缺失时误判"就绪"。
+	defer redirectSettingsPath(t)()
 	dir := t.TempDir()
 	l := New()
 	l.settings.InstallDir = dir
@@ -203,6 +204,8 @@ func TestCheckIncludesRuntimeStep(t *testing.T) {
 }
 
 func TestUpdateStepBeforeDepsAndSkippable(t *testing.T) {
+	// 不能读测试机真实的 AppData 设置（比如 skip_update_check/startup_mode）。
+	defer redirectSettingsPath(t)()
 	l := New()
 	if got := l.updateStep().State; got != "warn" {
 		t.Fatalf("未检查时应为 warn（待检查），实际 %q", got)
@@ -227,6 +230,7 @@ func TestUpdateStepBeforeDepsAndSkippable(t *testing.T) {
 }
 
 func TestReadyRequiresEveryStepOK(t *testing.T) {
+	defer redirectSettingsPath(t)()
 	dir := t.TempDir()
 	// 造一份"QSICK 与 runtime 都在"的目录，只测 runtime 就绪后 Ready 的影响。
 	if err := os.WriteFile(filepath.Join(dir, qsickExeName()), []byte("x"), 0o644); err != nil {
@@ -436,6 +440,7 @@ func TestGHProxyIsDefaultRuntimeSource(t *testing.T) {
 }
 
 func TestWebUIEntryURL(t *testing.T) {
+	defer redirectSettingsPath(t)()
 	makeLauncher := func(t *testing.T, handler http.HandlerFunc) *Launcher {
 		t.Helper()
 		server := httptest.NewServer(handler)
@@ -478,6 +483,7 @@ func TestWebUIEntryURL(t *testing.T) {
 }
 
 func TestWebUIFramePolicy(t *testing.T) {
+	defer redirectSettingsPath(t)()
 	launcherFor := func(t *testing.T, header map[string]string) *Launcher {
 		t.Helper()
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

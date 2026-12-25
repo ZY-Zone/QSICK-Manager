@@ -34,6 +34,11 @@ func (l *Launcher) MaybeAutoStartQSICK() {
 	if !l.AutoStartQSICK() {
 		return
 	}
+	// 启动模式未知时绝不自动拉起：界面会先提示用户选择，选完再启动。
+	if !l.StartupModeKnown() {
+		l.progress.logf("尚未选择启动模式，暂不自动启动 QSICK")
+		return
+	}
 	l.mu.Lock()
 	dir := l.settings.InstallDir
 	l.mu.Unlock()

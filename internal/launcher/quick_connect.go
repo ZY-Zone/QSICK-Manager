@@ -212,6 +212,9 @@ func isUIN(value string) bool {
 // QuickConfigAccounts probes every Pipe/dll session on its current nowport.
 // A session only counts when its own DLL answers login.info with a real uin.
 func (l *Launcher) QuickConfigAccounts() ([]QuickConfigAccount, error) {
+	if l.signatureMode() {
+		return nil, errors.New("签名模式不依赖 QQ 客户端，已跳过 Pipe 会话扫描")
+	}
 	installDir := l.quickInstallDir()
 	if installDir == "" {
 		return nil, errors.New("还没有选择 QSICK 安装目录")

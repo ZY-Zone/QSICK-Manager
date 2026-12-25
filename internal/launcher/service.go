@@ -2,6 +2,7 @@ package launcher
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -64,6 +65,8 @@ type Info struct {
 		Bytes    int64  `json:"bytes"`
 		Files    int    `json:"files"`
 		Measured bool   `json:"measured"`
+		// Skipped 表示当前是签名模式，QQ 客户端检查已按用户选择跳过。
+		Skipped bool `json:"skipped"`
 	} `json:"runtime"`
 	WebUI struct {
 		URL  string `json:"url"`
@@ -87,6 +90,9 @@ type Info struct {
 	// Disk 是安装目录占用与磁盘剩余。
 	Disk     DiskSnapshot `json:"disk"`
 	Settings Settings     `json:"settings"`
+	// StartupModeMissing 表示 settings.json 里还没有 startup_mode 键，
+	// 界面需要在启动时先让用户选常规模式或签名模式。
+	StartupModeMissing bool `json:"startup_mode_missing"`
 }
 
 // installDirName 是安装目录的固定名字：用户在向导里选的是它的上级目录。
@@ -154,6 +160,7 @@ func (l *Launcher) Info() Info {
 	l.mu.Unlock()
 
 	info := Info{Version: l.version, InstallDir: settings.InstallDir, Settings: settings}
+	info.StartupModeMissing = !settings.startupModePresent
 	info.DownloadDir = l.DownloadDir()
 	python := cachedPython()
 	info.Python.OK = python.OK
@@ -181,6 +188,7 @@ func (l *Launcher) Info() Info {
 	info.Runtime.Ready = runtimeReady(runtimeRoot)
 	info.Runtime.Version = runtimeVersion(settings.InstallDir)
 	info.Runtime.Bytes, info.Runtime.Files, info.Runtime.Measured = l.runtimeUsage(runtimeRoot)
+	info.Runtime.Skipped = settings.StartupMode == StartupModeSignature
 
 	ports := readPorts(settings.InstallDir)
 	info.WebUI.Port = ports.WebUIPort
@@ -305,7 +313,13 @@ func (l *Launcher) Check() []Step {
 
 	// QQ 客户端（runtime）：整条流程的第四步。约 482 MB 的归档、解包后约 1.1 GB，
 	// 是这里最慢的一步，所以放在 QSICK 装好之后、依赖检查之前，向导里单独一段进度。
+	signature := settings.StartupMode == StartupModeSignature
 	switch {
+	case signature:
+		// 签名模式不依赖 QQ 客户端：节点保留，但直接标记为已满足并说明原因，
+		// 这样向导可以走完，Ready 也不会卡在 headlessClient/Pipe 上。
+		steps = append(steps, Step{Key: "runtime", Label: "QQ 客户端", State: "ok",
+			Detail: "签名模式已跳过（不需要 QQ 客户端）"})
 	case !present:
 		steps = append(steps, Step{Key: "runtime", Label: "QQ 客户端", State: "pending",
 			Detail: "先装好 QSICK 再下载"})
@@ -361,6 +375,17 @@ func (l *Launcher) Quit() {
 func (l *Launcher) SaveSettings(settings Settings) error {
 	l.mu.Lock()
 	// 只接受已知取值，避免界面传进来的垃圾写进磁盘后让后续流程失灵。
+	// startup_mode 由专门的选择流程/设置下拉维护：界面没带或带了非法值时，
+	// 保留已经保存的模式，绝不能在这里把用户没选过的模式默认成 normal。
+	if validStartupMode(settings.StartupMode) {
+		settings.startupModePresent = true
+	} else if validStartupMode(l.settings.StartupMode) {
+		settings.StartupMode = l.settings.StartupMode
+		settings.startupModePresent = true
+	} else {
+		settings.StartupMode = ""
+		settings.startupModePresent = l.settings.startupModePresent
+	}
 	switch settings.UVMirror {
 	case MirrorTsinghua, MirrorAliyun, MirrorUSTC, MirrorNone:
 	default:
@@ -382,6 +407,21 @@ func (l *Launcher) SaveSettings(settings Settings) error {
 	// 安装目录只由 SetDir 修改，这里保持原值。
 	settings.InstallDir = l.settings.InstallDir
 	l.settings = settings
+	l.mu.Unlock()
+	return saveSettings(settings)
+}
+
+// SetStartupMode 保存用户选择的启动模式并立即落盘。
+//
+// 启动向导/主界面的模式提示都走这个方法：它只改模式，不会碰其它设置。
+func (l *Launcher) SetStartupMode(mode string) error {
+	if !validStartupMode(mode) {
+		return fmt.Errorf("未知启动模式：%q", mode)
+	}
+	l.mu.Lock()
+	l.settings.StartupMode = mode
+	l.settings.startupModePresent = true
+	settings := l.settings
 	l.mu.Unlock()
 	return saveSettings(settings)
 }

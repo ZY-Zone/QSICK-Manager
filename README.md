@@ -37,6 +37,7 @@ QSICK 的桌面启动器，用 [mygo](https://github.com/egoist/mygo) 写：一�
 | 安装 uv | 只用官方独立安装器 + gh-proxy；uv 不依赖系统 Python |
 | 安装 Python | `uv python install 3.14.6`，由 uv 下载并维护解释器，不要求用户预装 Python |
 | 启动/停止/重启 | 源码安装跑 `uv run --no-sync python -m qsick`；旧发布包跑 `QSICK.exe --no-browser`（按二进制能力探测） |
+| 启动模式 | 常规模式 / 签名模式二选一，保存在 `settings.json` 的 `startup_mode`；旧配置没有该键时启动先提示，选完立即保存；签名模式启动时追加 `--signature`，并跳过 QQ 客户端检查/下载 |
 | gh-proxy 通道 | 作为独立下载源列出：`gh-v4`（v4.gh-proxy.org，默认）/ `gh-v6`（v6.gh-proxy.org）/ `gh-main`（gh-proxy.org 主站）；QSICK 源码、QQ 客户端、更新检查共用同一套源 |
 | 进程生命周期 | 启动器拉起的 QSICK 会放进带 `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 的作业对象：启动器正常退出、崩溃、被强杀，它都跟着结束；外部实例不动 |
 | 单文件 + 无控制台 | GUI 子系统（`-H=windowsgui`），子进程 `CREATE_NO_WINDOW`；日志写 `%AppData%\QSICK-Manager\logs\manager.log` |
@@ -106,6 +107,13 @@ WebView2 支持 `--remote-debugging-port`，所以这些脚本能像浏览器一
 ## 与 QSICK 的配合
 
 - `--no-browser`：管理端自己内嵌 WebUI，QSICK 不能再弹浏览器（见 `packaging/launcher.py`）
+- `--signature`：仅在“签名模式”下追加到启动参数末尾；常规模式的启动命令与参数保持原样。
+  签名模式不依赖 `headlessClient/Pipe` 的 QQ 客户端，向导里的 QQ 客户端节点会显示为已跳过，
+  运行时下载、已有安装包校验和快速接入的 Pipe 会话扫描也会跳过。
+- `startup_mode`：启动器自己的设置键（`normal` / `signature`）。配置文件里没有这个键时，
+  主窗口创建前、自检流程 `Ready()`/`Check()` 之前就会弹出独立的小窗口要求选择；
+  选完立即写盘，之后才按所选模式执行自检（签名模式跳过 QQ/pipe），轮询不会重复提示。
+  未选择前自动启动与托盘“启动 QSICK”都不会真正拉起进程。
 - WebUI 的 `X-Frame-Options: SAMEORIGIN` 改成了
   `Content-Security-Policy: frame-ancestors 'self' http://127.0.0.1:* http://localhost:*`，
   只放开本机嵌入（见 `src/qsick/webui/app.py`）

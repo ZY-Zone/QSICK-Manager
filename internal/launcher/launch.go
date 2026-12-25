@@ -3,6 +3,7 @@ package launcher
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -18,6 +19,36 @@ import (
 	"github.com/egoist/mygo"
 	"golang.org/x/text/encoding/simplifiedchinese"
 )
+
+// ErrStartupModeRequired 表示用户还没选择启动模式，启动器不会在这个时候拉起 QSICK。
+var ErrStartupModeRequired = errors.New("请先选择启动模式（常规模式或签名模式）")
+
+// sourceLaunchArgs 返回源码安装启动 QSICK 时传给 uv 的参数。
+//
+// 常规模式与原命令完全一致（run --no-sync python -m qsick），不追加任何参数；
+// 只有签名模式才追加 --signature。
+func sourceLaunchArgs(mode string) []string {
+	args := []string{"run", "--no-sync", "python", "-m", "qsick"}
+	if mode == StartupModeSignature {
+		args = append(args, "--signature")
+	}
+	return args
+}
+
+// frozenLaunchArgs 返回旧发布包（QSICK.exe）的启动参数。
+//
+// 常规模式保持原样：只按二进制能力决定是否带 --no-browser；签名模式再追加
+// --signature。
+func frozenLaunchArgs(mode string, noBrowser bool) []string {
+	args := []string{}
+	if noBrowser {
+		args = append(args, "--no-browser")
+	}
+	if mode == StartupModeSignature {
+		args = append(args, "--signature")
+	}
+	return args
+}
 
 // process 是一次 QSICK 运行。
 type process struct {
@@ -35,6 +66,12 @@ type process struct {
 //     打开浏览器，所以不需要 `--no-browser`；
 //   - 旧的发布包：`QSICK.exe [--no-browser]`，`--no-browser` 按二进制能力探测。
 func (l *Launcher) startQSICK() (string, error) {
+	// 每次启动（包括重启）都重新读磁盘上的启动模式：用户在设置里改过模式后，
+	// 重启沿用同一个模式，不会因为进程里缓存了旧值而变回另一种。
+	mode := l.persistedStartupMode()
+	if mode == "" {
+		return "", ErrStartupModeRequired
+	}
 	l.mu.Lock()
 	dir := l.settings.InstallDir
 	l.mu.Unlock()
@@ -51,7 +88,7 @@ func (l *Launcher) startQSICK() (string, error) {
 	var cmd *exec.Cmd
 	if isSourceInstall(dir) {
 		// `uv run --no-sync`：依赖已经在"同步依赖"步骤装好，启动时不要再联网。
-		cmd = exec.Command(uvPath(), "run", "--no-sync", "python", "-m", "qsick")
+		cmd = exec.Command(uvPath(), sourceLaunchArgs(mode)...)
 		cmd.Dir = dir
 		// 源码运行时把 src 放进路径：即使 .venv 里没有以可编辑模式装这个包也能起。
 		cmd.Env = append(os.Environ(),
@@ -63,10 +100,7 @@ func (l *Launcher) startQSICK() (string, error) {
 		// `--no-browser` 是 2026-12-04 才加到打包启动器里的；发布包 M1 没有它，
 		// 传过去会被内层 argparse 判成 unknown argument，QSICK 直接退出。
 		// 所以按二进制里有没有这个字符串决定要不要带（比"试一次再降级"少起半个进程）。
-		args := []string{}
-		if supportsNoBrowser(exe) {
-			args = append(args, "--no-browser")
-		}
+		args := frozenLaunchArgs(mode, supportsNoBrowser(exe))
 		cmd = exec.Command(exe, args...)
 		cmd.Dir = dir
 	}

@@ -62,6 +62,10 @@ func (l *Launcher) InstallQSICK() string {
 
 // FetchRuntime 拉取 QQNT 客户端。立即返回。
 func (l *Launcher) FetchRuntime() string {
+	if l.signatureMode() {
+		l.progress.logf("签名模式不需要 QQ 客户端，已跳过下载")
+		return "skipped"
+	}
 	l.background("runtime", func(ctx context.Context) error {
 		return l.fetchRuntime(ctx)
 	})
